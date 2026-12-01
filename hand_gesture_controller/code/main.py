@@ -43,6 +43,17 @@ count = 0
 
 frame_reduction = 90
 
+TOUCH_THRESHOLD = 30
+
+smoothening_val = 4
+
+clicked_down_left = False
+
+prev_loc_x = 0
+prev_loc_y = 0
+curr_loc_x = 0
+curr_loc_y = 0
+
 while True:
 
     success, img = cap.read()
@@ -68,6 +79,40 @@ while True:
             for landmark in hand_landmarks:
                 cx, cy = int(landmark.x * w), int(landmark.y * h)
                 cv2.circle(img, (cx, cy), 5, (0, 255, 0), -1)
+
+        thumb_tip = hand_landmarks[4]
+        middle_tip = hand_landmarks[12]
+        index_tip = hand_landmarks[8]
+
+        thumb_px = (int(thumb_tip.x*w), int(thumb_tip.y*h))
+        middle_px = (int(middle_tip.x*w), int(middle_tip.y*h))
+        index_px = (int(index_tip.x*w), int(index_tip.y*h))
+
+        distance_btwn_thumb_middle = math.hypot(
+            thumb_px[0]-middle_px[0], thumb_px[1]-middle_px[1])
+        distance_btwn_thumb_index = math.hypot(
+            thumb_px[0]-index_px[0], thumb_px[1]-index_px[1])
+
+        if distance_btwn_thumb_middle < TOUCH_THRESHOLD:
+            screen_x = float(
+                np.interp(middle_px[0], (frame_reduction, w-frame_reduction), (0, screen_w)))
+            screen_y = float(
+                np.interp(middle_px[1], (frame_reduction, h-frame_reduction), (0, screen_h)))
+
+            curr_loc_x = prev_loc_x+(screen_x-prev_loc_x)/smoothening_val
+            curr_loc_y = prev_loc_y+(screen_y-prev_loc_y)/smoothening_val
+
+            pyautogui.moveTo(curr_loc_x, curr_loc_y)
+
+            prev_loc_x = curr_loc_x
+            prev_loc_y = curr_loc_y
+
+        if distance_btwn_thumb_index < TOUCH_THRESHOLD and distance_btwn_thumb_middle > TOUCH_THRESHOLD:
+            clicked_down_left = True
+
+        if clicked_down_left == True and distance_btwn_thumb_index > TOUCH_THRESHOLD and distance_btwn_thumb_middle > TOUCH_THRESHOLD:
+            pyautogui.click()
+            clicked_down_left = False
 
     curr_time = time.time()
     fps = int(1/(curr_time-prev_time))
