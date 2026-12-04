@@ -48,6 +48,7 @@ TOUCH_THRESHOLD = 30
 smoothening_val = 4
 
 clicked_down_left = False
+clicked_down_right = False
 
 prev_loc_x = 0
 prev_loc_y = 0
@@ -83,15 +84,19 @@ while True:
         thumb_tip = hand_landmarks[4]
         middle_tip = hand_landmarks[12]
         index_tip = hand_landmarks[8]
+        ring_tip = hand_landmarks[16]
 
         thumb_px = (int(thumb_tip.x*w), int(thumb_tip.y*h))
         middle_px = (int(middle_tip.x*w), int(middle_tip.y*h))
         index_px = (int(index_tip.x*w), int(index_tip.y*h))
+        ring_px = (int(ring_tip.x * w), int(ring_tip.y * h))
 
         distance_btwn_thumb_middle = math.hypot(
             thumb_px[0]-middle_px[0], thumb_px[1]-middle_px[1])
         distance_btwn_thumb_index = math.hypot(
             thumb_px[0]-index_px[0], thumb_px[1]-index_px[1])
+        distance_btwn_thumb_ring = math.hypot(
+            thumb_px[0]-ring_px[0], thumb_px[1]-ring_px[1])
 
         if distance_btwn_thumb_middle < TOUCH_THRESHOLD:
             screen_x = float(
@@ -109,10 +114,15 @@ while True:
 
         if distance_btwn_thumb_index < TOUCH_THRESHOLD and distance_btwn_thumb_middle > TOUCH_THRESHOLD:
             clicked_down_left = True
-
-        if clicked_down_left == True and distance_btwn_thumb_index > TOUCH_THRESHOLD and distance_btwn_thumb_middle > TOUCH_THRESHOLD:
+        if clicked_down_left == True:
             pyautogui.click()
             clicked_down_left = False
+
+        if distance_btwn_thumb_ring < TOUCH_THRESHOLD and distance_btwn_thumb_middle > TOUCH_THRESHOLD:
+            clicked_down_right = True
+        if clicked_down_right == True:
+            pyautogui.rightClick()
+            clicked_down_right = False
 
     curr_time = time.time()
     fps = int(1/(curr_time-prev_time))
