@@ -24,8 +24,8 @@ cap = cv2.VideoCapture(0)
 cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
 cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 
-path_to_model = f"{Path(__file__).parent.parent}" + \
-    r"\hand_landmarker_model\hand_landmarker.task"
+path_to_model = f"{Path(__file__).resolve().parent.parent /
+                   "hand_landmarker_model" / "hand_landmarker.task"}"
 
 options = vision.HandLandmarkerOptions(
     base_options=mp.tasks.BaseOptions(model_asset_path=path_to_model),
@@ -43,12 +43,16 @@ count = 0
 
 frame_reduction = 90
 
-TOUCH_THRESHOLD = 30
+touch_threshold = 30
 
 smoothening_val = 4
 
 clicked_down_left = False
 clicked_down_right = False
+double_clicked_down_left = False
+copied = False
+ready_to_copy = False
+
 
 prev_loc_x = 0
 prev_loc_y = 0
@@ -85,24 +89,34 @@ while True:
         middle_tip = hand_landmarks[12]
         index_tip = hand_landmarks[8]
         ring_tip = hand_landmarks[16]
+        pinky_mcp = hand_landmarks[17]
+        middle_pip = hand_landmarks[10]
+        ring_pip = hand_landmarks[14]
+        pinky_tip = hand_landmarks[20]
 
-        thumb_px = (int(thumb_tip.x*w), int(thumb_tip.y*h))
-        middle_px = (int(middle_tip.x*w), int(middle_tip.y*h))
-        index_px = (int(index_tip.x*w), int(index_tip.y*h))
-        ring_px = (int(ring_tip.x * w), int(ring_tip.y * h))
+        thumb_tip_px = (int(thumb_tip.x*w), int(thumb_tip.y*h))
+        middle_tip_px = (int(middle_tip.x*w), int(middle_tip.y*h))
+        index_tip_px = (int(index_tip.x*w), int(index_tip.y*h))
+        ring_tip_px = (int(ring_tip.x*w), int(ring_tip.y*h))
+        pinky_mcp_px = (int(pinky_mcp.x*w), int(pinky_mcp.y*h))
+        middle_pip_px = (int(middle_pip.x*w), int(middle_pip.y*h))
+        ring_pip_px = (int(ring_pip.x*w), int(ring_pip.y*h))
+        pinky_tip_px = (int(pinky_tip.x*w), int(pinky_tip.y*h))
 
-        distance_btwn_thumb_middle = math.hypot(
-            thumb_px[0]-middle_px[0], thumb_px[1]-middle_px[1])
-        distance_btwn_thumb_index = math.hypot(
-            thumb_px[0]-index_px[0], thumb_px[1]-index_px[1])
-        distance_btwn_thumb_ring = math.hypot(
-            thumb_px[0]-ring_px[0], thumb_px[1]-ring_px[1])
+        distance_btwn_thumb_middle = math.dist(thumb_tip_px, middle_tip_px)
+        distance_btwn_thumb_index = math.dist(thumb_tip_px, index_tip_px)
+        distance_btwn_thumb_ring = math.dist(thumb_tip_px, ring_tip_px)
+        distance_btwn_thumb_middle_pip = math.dist(
+            thumb_tip_px, middle_pip_px)
+        distance_btwn_thumb_ring_pip = math.dist(thumb_tip_px, ring_pip_px)
+        distance_btwn_thumb_pinky_tip = math.dist(
+            thumb_tip_px, pinky_tip_px)
 
-        if distance_btwn_thumb_middle < TOUCH_THRESHOLD:
+        if distance_btwn_thumb_middle < touch_threshold:
             screen_x = float(
-                np.interp(middle_px[0], (frame_reduction, w-frame_reduction), (0, screen_w)))
+                np.interp(middle_tip_px[0], (frame_reduction, w-frame_reduction), (0, screen_w)))
             screen_y = float(
-                np.interp(middle_px[1], (frame_reduction, h-frame_reduction), (0, screen_h)))
+                np.interp(middle_tip_px[1], (frame_reduction, h-frame_reduction), (0, screen_h)))
 
             curr_loc_x = prev_loc_x+(screen_x-prev_loc_x)/smoothening_val
             curr_loc_y = prev_loc_y+(screen_y-prev_loc_y)/smoothening_val
@@ -112,17 +126,34 @@ while True:
             prev_loc_x = curr_loc_x
             prev_loc_y = curr_loc_y
 
-        if distance_btwn_thumb_index < TOUCH_THRESHOLD and distance_btwn_thumb_middle > TOUCH_THRESHOLD:
+        if distance_btwn_thumb_index < touch_threshold and distance_btwn_thumb_middle > touch_threshold:
             clicked_down_left = True
-        if clicked_down_left == True:
+        if clicked_down_left == True and distance_btwn_thumb_index > touch_threshold:
             pyautogui.click()
             clicked_down_left = False
 
-        if distance_btwn_thumb_ring < TOUCH_THRESHOLD and distance_btwn_thumb_middle > TOUCH_THRESHOLD:
+        if distance_btwn_thumb_ring < touch_threshold and distance_btwn_thumb_middle > touch_threshold:
             clicked_down_right = True
-        if clicked_down_right == True:
+        if clicked_down_right == True and distance_btwn_thumb_index > touch_threshold:
             pyautogui.rightClick()
             clicked_down_right = False
+
+        if distance_btwn_thumb_middle_pip < touch_threshold and distance_btwn_thumb_middle > touch_threshold:
+            pyautogui.scroll(-50)
+
+        if distance_btwn_thumb_ring_pip < touch_threshold and distance_btwn_thumb_middle > touch_threshold and distance_btwn_thumb_ring > touch_threshold:
+            pyautogui.scroll(50)
+
+        if distance_btwn_thumb_pinky_tip < touch_threshold and distance_btwn_thumb_middle > touch_threshold:
+            ready_to_copy = True
+        if ready_to_copy == True and distance_btwn_thumb_pinky_tip > touch_threshold:
+            if copied == False:
+                pyautogui.hotkey("ctrl", "c")
+                copied = True
+            else:
+                pyautogui.hotkey("ctrl", "v")
+                copied = False
+            ready_to_copy = False
 
     curr_time = time.time()
     fps = int(1/(curr_time-prev_time))
