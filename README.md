@@ -13,8 +13,8 @@ main/
 |       └── hand_landmarker.task      # Google hand landmarker model  
 ├── .gitignore          
 ├── LICENCE
-├── README.md
-└──requirements.txt                         # This file
+├── README.md                         # This file
+└──requirements.txt                   # All the libraries used in the project
 ```
 
 <br>
