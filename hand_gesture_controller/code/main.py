@@ -6,6 +6,8 @@ import math
 import numpy as np
 import time
 from pathlib import Path
+from huggingface_hub import hf_hub_download
+import platform
 
 screen_w, screen_h = pyautogui.size()
 
@@ -13,6 +15,8 @@ pyautogui.PAUSE = 0
 pyautogui.FAILSAFE = False
 
 latest_result = None
+
+window_name = "Webcam"
 
 
 def result_callback(result, output_image, timestamp_ms):
@@ -24,8 +28,16 @@ cap = cv2.VideoCapture(0)
 cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
 cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 
-path_to_model = f"{Path(__file__).resolve().parent.parent /
-                   "hand_landmarker_model" / "hand_landmarker.task"}"
+
+path_to_model = Path(__file__).resolve().parent.parent / \
+    "hand_landmarker_model" / "hand_landmarker.task"
+
+if path_to_model.is_file():
+    path_to_model = f"{path_to_model}"
+else:
+    path_to_model = hf_hub_download(
+        repo_id="litert-community/MediaPipe-HandLandmarker-Full",
+        filename="hand_landmarker.task")
 
 options = vision.HandLandmarkerOptions(
     base_options=mp.tasks.BaseOptions(model_asset_path=path_to_model),
@@ -43,7 +55,7 @@ count = 0
 
 frame_reduction = 90
 
-touch_threshold = 30
+touch_threshold = 0
 
 smoothening_val = 4
 
@@ -58,6 +70,19 @@ prev_loc_x = 0
 prev_loc_y = 0
 curr_loc_x = 0
 curr_loc_y = 0
+
+if platform.system() == "Windows":
+    os_key = "ctrl"
+    scroll_speed = 40
+elif platform.system() == "Darwin":
+    os_key = "command"
+    scroll_speed = 3
+else:
+    os_key = "ctrl"
+    scroll_speed = 1
+
+hand_size_val = None
+
 
 while True:
 
@@ -89,19 +114,23 @@ while True:
         middle_tip = hand_landmarks[12]
         index_tip = hand_landmarks[8]
         ring_tip = hand_landmarks[16]
-        pinky_mcp = hand_landmarks[17]
         middle_pip = hand_landmarks[10]
         ring_pip = hand_landmarks[14]
         pinky_tip = hand_landmarks[20]
+
+        wrist = hand_landmarks[0]
+        index_mcp = hand_landmarks[5]
 
         thumb_tip_px = (int(thumb_tip.x*w), int(thumb_tip.y*h))
         middle_tip_px = (int(middle_tip.x*w), int(middle_tip.y*h))
         index_tip_px = (int(index_tip.x*w), int(index_tip.y*h))
         ring_tip_px = (int(ring_tip.x*w), int(ring_tip.y*h))
-        pinky_mcp_px = (int(pinky_mcp.x*w), int(pinky_mcp.y*h))
         middle_pip_px = (int(middle_pip.x*w), int(middle_pip.y*h))
         ring_pip_px = (int(ring_pip.x*w), int(ring_pip.y*h))
         pinky_tip_px = (int(pinky_tip.x*w), int(pinky_tip.y*h))
+
+        wrist_px = (int(wrist.x*w), int(wrist.y*h))
+        index_mcp_px = (int(index_mcp.x*w), int(index_mcp.y*h))
 
         distance_btwn_thumb_middle = math.dist(thumb_tip_px, middle_tip_px)
         distance_btwn_thumb_index = math.dist(thumb_tip_px, index_tip_px)
@@ -111,6 +140,17 @@ while True:
         distance_btwn_thumb_ring_pip = math.dist(thumb_tip_px, ring_pip_px)
         distance_btwn_thumb_pinky_tip = math.dist(
             thumb_tip_px, pinky_tip_px)
+
+        distance_btwn_wrist_index_mcp = math.dist(
+            wrist_px, index_mcp_px)
+
+        if hand_size_val is None:
+            hand_size_val = distance_btwn_wrist_index_mcp
+        else:
+            hand_size_val = (0.9 * hand_size_val) + \
+                (0.1 * distance_btwn_wrist_index_mcp)
+
+        touch_threshold = (16 / 55) * hand_size_val
 
         if distance_btwn_thumb_middle < touch_threshold:
             screen_x = float(
@@ -128,30 +168,30 @@ while True:
 
         if distance_btwn_thumb_index < touch_threshold and distance_btwn_thumb_middle > touch_threshold:
             clicked_down_left = True
-        if clicked_down_left == True and distance_btwn_thumb_index > touch_threshold:
+        if clicked_down_left == True and distance_btwn_thumb_index > touch_threshold and distance_btwn_thumb_index > touch_threshold:
             pyautogui.click()
             clicked_down_left = False
 
         if distance_btwn_thumb_ring < touch_threshold and distance_btwn_thumb_middle > touch_threshold:
             clicked_down_right = True
-        if clicked_down_right == True and distance_btwn_thumb_index > touch_threshold:
+        if clicked_down_right == True and distance_btwn_thumb_ring > touch_threshold and distance_btwn_thumb_index > touch_threshold:
             pyautogui.rightClick()
             clicked_down_right = False
 
         if distance_btwn_thumb_middle_pip < touch_threshold and distance_btwn_thumb_middle > touch_threshold:
-            pyautogui.scroll(-50)
+            pyautogui.scroll(-40)
 
         if distance_btwn_thumb_ring_pip < touch_threshold and distance_btwn_thumb_middle > touch_threshold and distance_btwn_thumb_ring > touch_threshold:
-            pyautogui.scroll(50)
+            pyautogui.scroll(40)
 
         if distance_btwn_thumb_pinky_tip < touch_threshold and distance_btwn_thumb_middle > touch_threshold:
             ready_to_copy = True
         if ready_to_copy == True and distance_btwn_thumb_pinky_tip > touch_threshold:
             if copied == False:
-                pyautogui.hotkey("ctrl", "c")
+                pyautogui.hotkey(os_key, "c")
                 copied = True
             else:
-                pyautogui.hotkey("ctrl", "v")
+                pyautogui.hotkey(os_key, "v")
                 copied = False
             ready_to_copy = False
 
@@ -164,8 +204,10 @@ while True:
     cv2.putText(img, str(fps_slowed), (10, 30), 1, 3, (255, 0, 255), 3)
     count = count+1
 
-    cv2.imshow("", img)
-    if cv2.waitKey(1) & 0xFF == ord('q'):
+    cv2.imshow(window_name, img)
+
+    key = cv2.waitKey(1) & 0xFF
+    if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
         break
 
 cap.release()
