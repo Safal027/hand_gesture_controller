@@ -6,10 +6,12 @@ You can download the model from here:
 &ensp; Hugging Face: https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full
 
 After downloading, manage the project as in the [project-structure](../../README.md#project-structure).
-
 <br>
 <br>
-
+**You can also skip this whole step as the program downloads the 'hand_landmarker.task' model automatically during its first run.**
+<br>
+<br>
+<br>
 <b>
 NOTE:
 <br>
