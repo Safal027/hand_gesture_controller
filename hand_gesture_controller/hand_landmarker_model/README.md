@@ -1,9 +1,9 @@
 You can download the model from here: 
 <br>
 <br>
-&ensp; Documentation: https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker
+&ensp; Official Documentation: https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker
 <br>
-&ensp; Direct download: https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/main/hand_landmarker.task
+&ensp; Hugging Face: https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full
 
 After downloading, manage the project as in the [project-structure](../../README.md#project-structure).
 
